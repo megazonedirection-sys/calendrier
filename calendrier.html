@@ -803,7 +803,8 @@ tbody tr.closed-day .time-cell{text-decoration:none !important}
         </div>
         <div class="fg">
           <label>💬 Commentaire</label>
-          <textarea id="fComment" rows="3" placeholder="Informations complémentaires..."></textarea>
+          <textarea id="fComment" rows="4" placeholder="Informations complémentaires..."></textarea>
+          <div id="fCommentHint" style="display:none;font-size:11px;color:#94a3b8;margin-top:2px">Ce commentaire n'est jamais modifié automatiquement : seul ce que vous changez ici est enregistré. Si vous changez la répartition par âge, pensez à ajuster le texte.</div>
         </div>
       </div>
       <!-- RIGHT -->
@@ -3596,19 +3597,6 @@ function onAgeBreakdownChange(changedEl){
   updatePersMin();
 }
 
-// Évite de dupliquer la répartition d'âge à chaque ré-édition : si le
-// commentaire est un commentaire structuré ("[Staff] ..." ou "[En ligne] ..."),
-// on ne réaffiche dans le champ libre que la note éventuelle, pas tout le bloc.
-function extractEditableNote(raw){
-  if(!raw) return '';
-  const stripped = raw.replace(/^\[(Staff|En ligne)\]\s*/, '');
-  if(stripped !== raw){
-    const noteMatch = stripped.match(/Note:\s*(.*)$/);
-    return noteMatch ? noteMatch[1].trim() : '';
-  }
-  return raw;
-}
-
 function editBooking(key){
   const b=bookings[key];
   if(!b) return;
@@ -3623,7 +3611,8 @@ function editBooking(key){
   document.getElementById('fTel').value=b.tel||'';
   document.getElementById('fNom').value=b.nom||'';
   document.getElementById('fMail').value=b.mail||'';
-  document.getElementById('fComment').value=extractEditableNote(b.comment);
+  document.getElementById('fComment').value=b.comment||''; // commentaire complet, jamais réduit ni vidé
+  document.getElementById('fCommentHint').style.display='';
   document.getElementById('fPers').value=b.pers||(isVR?2:1);
   document.getElementById('fType').value=b.type||(isVR?'t-vrzone':'t-particulier');
   document.getElementById('fPay').value=b.pay||'attente';
@@ -3643,6 +3632,7 @@ function editBooking(key){
 
 function clearForm(){
   ['fTel','fNom','fMail','fComment'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fCommentHint').style.display='none';
   document.getElementById('fPers').value=0;
   document.getElementById('fType').value='t-particulier';
   document.getElementById('fPay').value='attente';
@@ -3979,8 +3969,12 @@ function confirmBooking(){
 
     // Si une répartition d'âge a été saisie, on la préfixe au commentaire
     // avec le même format que les réservations en ligne (mais "[Staff]").
+    // En MODIFICATION, le champ Commentaire contient le commentaire complet de
+    // la réservation (répartition, offre, « [En ligne] »…) et il est enregistré
+    // tel quel : il ne change que si le staff le modifie lui-même dans ce champ.
+    // Le résumé « [Staff] répartition | Note » n'est construit qu'à la CRÉATION.
     let finalComment = comment;
-    if (Object.keys(ageFields).length) {
+    if (!isEdit && Object.keys(ageFields).length) {
       const bp = [];
       if (ageFields.enfants79)   bp.push(`Enf. 7-9: ${ageFields.enfants79}`);
       if (ageFields.enfants1012) bp.push(`Enf. 10-12: ${ageFields.enfants1012}`);
@@ -3989,15 +3983,6 @@ function confirmBooking(){
       if (ageFields.adultes)     bp.push(`Adultes: ${ageFields.adultes}`);
       if (comment) bp.push(`Note: ${comment}`);
       finalComment = bp.length ? `[Staff] ${bp.join(' | ')}` : comment;
-    }
-    // Modification sans changer la note ni la répartition : on garde le
-    // commentaire d'origine tel quel. Avant, ouvrir puis valider une réservation
-    // en ligne effaçait la répartition des joueurs, le tag d'offre et « [En ligne] ».
-    if(isEdit && existing.comment){
-      const AGE_KEYS = ['enfants79','enfants1012','ados1315','ados1618','adultes'];
-      const sameNote = comment === extractEditableNote(existing.comment);
-      const sameAges = AGE_KEYS.every(f => (ageFields[f]||0) === (existing[f]||0));
-      if(sameNote && sameAges) finalComment = existing.comment;
     }
 
     const annivAgeSaisi = (currentView === 'laser' && ANNIV_TYPES.includes(type)) ? (parseInt(document.getElementById('fAnnivAge').value) || null) : null;
