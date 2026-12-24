@@ -561,13 +561,15 @@ const CYCLE = ["A","B","Ai","Bi"];
    jours de repos de chaque agent + Boss au travail ou en repos le week-end.
    Ex. « Mélodie repos dim. · Kélian repos mar. · Boss travaille le week-end ». */
 function modelLabel(period, model){
-  const t = TPL[period] && TPL[period][model[0]];
-  if (!t) return MODELS[model] || model;
-  const inv = model.endsWith("i"), J = ["mar.","mer.","jeu.","ven.","sam.","dim."];
-  const off = src => J.filter((_, i) => !t[src][i]).join(", ");
-  const ag = id => { const src = inv ? (id === "melodie" ? "kelian" : "melodie") : id, o = off(src); return `${id === "melodie" ? "Mélodie" : "Kélian"} ${o ? "repos " + o : "tous les jours"}`; };
+  if (!TPL[period]) return MODELS[model] || model;
+  const t = tplFor(period, model), J = ["mar.","mer.","jeu.","ven.","sam.","dim."];
+  // Un jour où personne ne travaille (fermé) n'est pas cité comme repos
+  const off = id => J.filter((_, i) => !t[id][i] && (t.boss[i] || t.melodie[i] || t.kelian[i])).join(", ");
+  const ag = id => { const o = off(id); return `${id === "melodie" ? "Mélodie" : "Kélian"} ${o ? "repos " + o : "sans repos"}`; };
   const bossWE = t.boss[4] && t.boss[5];
-  return `${ag("melodie")} · ${ag("kelian")} · Boss ${bossWE ? "travaille" : "en repos"} le week-end`;
+  const n = CYCLE.indexOf(model);
+  const num = period === "vacances" ? `${n % 2 + 1}/2` : `${n + 1}/4`;
+  return `Sem. ${num} · ${ag("melodie")} · ${ag("kelian")} · Boss ${bossWE ? "travaille" : "en repos"} le week-end`;
 }
 
 const OPEN = {
@@ -578,27 +580,42 @@ const OPEN = {
 
 const S = ["13:30","20:30"];
 const TPL = {
+  // Hors vacances : cycle de 4 semaines (mardi fermé). A = semaine 1, B = 2,
+  // Ai = 3 (identique à la 1), Bi = 4 (semaine 2 avec les agents intervertis).
   normale: {
-    A: { boss:[["16:45","21:00"],["13:45","20:15"],["16:45","21:00"],null,null,null],
-         melodie:[["17:00","21:00"],null,["17:00","21:00"],["17:00","22:15"],["13:45","22:15"],["13:45","20:00"]],
-         kelian:[null,["13:30","20:15"],null,["16:30","22:15"],["13:30","22:15"],["13:45","20:00"]] },
-    B: { boss:[["17:00","21:00"],["13:45","20:15"],["16:45","21:00"],null,["13:45","22:15"],["13:45","20:00"]],
-         melodie:[["16:45","21:00"],["13:45","20:15"],["16:45","21:00"],["16:45","22:15"],["14:00","21:30"],null],
-         kelian:[null,["13:45","17:45"],["17:00","21:00"],["17:00","22:15"],["13:45","22:15"],["13:45","20:00"]] }
+    A: { boss:[null,["13:30","20:00"],["15:30","20:15"],null,null,null],
+         melodie:[null,["14:00","20:00"],null,["16:00","22:45"],["13:45","22:45"],["13:45","20:00"]],
+         kelian:[null,null,["15:30","20:15"],["15:30","22:45"],["13:30","22:45"],["13:30","20:00"]] },
+    B: { boss:[null,["13:30","20:15"],["15:30","20:15"],["16:00","22:45"],["13:30","22:45"],["13:30","20:00"]],
+         melodie:[null,["13:30","20:15"],["15:30","20:15"],["15:30","22:45"],["13:30","22:45"],null],
+         kelian:[null,["13:45","20:15"],null,["15:30","22:45"],["13:30","21:15"],["13:30","20:00"]] }
   },
+  // Vacances : cycle de 2 semaines. A = semaine 1, B = semaine 2.
   vacances: {
-    A: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","22:00"],["13:30","22:00"],null,null],
-         melodie:[["14:00","20:00"],null,null,["14:00","22:00"],["13:45","22:00"],["14:00","19:45"]],
-         kelian:[null,["14:00","20:00"],["14:00","22:00"],null,["14:00","22:00"],["13:45","19:45"]] },
-    B: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","22:00"],null,["13:30","22:00"],["13:30","20:00"]],
-         melodie:[["13:30","20:00"],["13:30","20:00"],null,["13:30","22:00"],["15:30","22:00"],null],
-         kelian:[null,null,["13:30","22:00"],["13:45","22:00"],["13:30","18:15"],["13:30","20:00"]] }
+    A: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","20:00"],["13:30","22:00"],null,null],
+         melodie:[["13:30","20:00"],["13:30","20:00"],null,null,["13:30","22:00"],["13:30","20:00"]],
+         kelian:[null,null,["14:00","20:00"],["14:00","22:00"],["13:45","22:00"],["13:45","20:00"]] },
+    B: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","20:00"],null,["13:30","22:00"],["13:30","20:00"]],
+         melodie:[["14:00","20:00"],["14:00","20:00"],null,["14:00","22:00"],["14:00","22:00"],null],
+         kelian:[null,null,["13:30","20:00"],["13:30","22:00"],["13:30","20:00"],["13:30","20:00"]] }
   },
   ete: {
     A: { boss:[S,S,S,S,null,null], melodie:[S,S,null,null,S,S], kelian:[null,null,S,S,S,S] },
     B: { boss:[null,null,S,S,S,S], melodie:[S,S,S,S,null,null], kelian:[S,S,null,null,S,S] }
   }
 };
+
+// Semaines 3 et 4 du cycle (Ai, Bi) qui ne sont PAS un simple échange des agents
+TPL.normale.Ai = TPL.normale.A;
+TPL.vacances.Ai = TPL.vacances.A;
+TPL.vacances.Bi = TPL.vacances.B;
+// Horaires types d'une semaine : définis tels quels, sinon agents intervertis (été, semaine 4)
+function tplFor(period, model){
+  const P = TPL[period];
+  if (P[model]) return P[model];
+  const b = P[model[0]];
+  return { boss:b.boss, melodie:b.kelian, kelian:b.melodie };
+}
 
 /* Vacances scolaires zone C (académie de Toulouse) : du samedi de départ au dimanche avant la reprise */
 const HOLIDAYS = [
@@ -1119,7 +1136,7 @@ async function write(fn){
 }
 
 function buildWeek(up, monday, period, model, overwrite, y, m){
-  const base = TPL[period][model[0]], inverted = model.endsWith("i");
+  const base = tplFor(period, model);
   for (let i = 0; i < 6; i++) {
     const day = addDays(monday, i+1), key = iso(day);
     if (day.getFullYear() !== y || day.getMonth() !== m) continue;
@@ -1129,8 +1146,7 @@ function buildWeek(up, monday, period, model, overwrite, y, m){
     bounds(up, key);
     PEOPLE.forEach(p => {
       if (!overwrite && entry(key, p.id)) return;
-      const src = inverted && p.id !== "boss" ? (p.id === "melodie" ? "kelian" : "melodie") : p.id;
-      const v = base[src][i];
+      const v = base[p.id][i];
       putCell(up, key, p.id, v ? { s:v[0], e:v[1] } : { off:true });
     });
   }
