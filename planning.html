@@ -287,6 +287,7 @@ dialog h4{font-family:"Chakra Petch",sans-serif;margin:1.1rem 0 .3rem;font-size:
   <button id="btnSuivi" type="button">Suivi des tâches</button>
   <button id="btnToday" type="button">Revenir au mois en cours</button>
   <button id="btnClearMonth" class="danger" type="button">Vider le mois</button>
+  <button id="btnRestoreDec" type="button" hidden>Restaurer décembre 2026</button>
 </div>
 <div id="uidBanner" class="banner" hidden></div>
 
@@ -561,15 +562,13 @@ const CYCLE = ["A","B","Ai","Bi"];
    jours de repos de chaque agent + Boss au travail ou en repos le week-end.
    Ex. « Mélodie repos dim. · Kélian repos mar. · Boss travaille le week-end ». */
 function modelLabel(period, model){
-  if (!TPL[period]) return MODELS[model] || model;
-  const t = tplFor(period, model), J = ["mar.","mer.","jeu.","ven.","sam.","dim."];
-  // Un jour où personne ne travaille (fermé) n'est pas cité comme repos
-  const off = id => J.filter((_, i) => !t[id][i] && (t.boss[i] || t.melodie[i] || t.kelian[i])).join(", ");
-  const ag = id => { const o = off(id); return `${id === "melodie" ? "Mélodie" : "Kélian"} ${o ? "repos " + o : "sans repos"}`; };
+  const t = TPL[period] && TPL[period][model[0]];
+  if (!t) return MODELS[model] || model;
+  const inv = model.endsWith("i"), J = ["mar.","mer.","jeu.","ven.","sam.","dim."];
+  const off = src => J.filter((_, i) => !t[src][i]).join(", ");
+  const ag = id => { const src = inv ? (id === "melodie" ? "kelian" : "melodie") : id, o = off(src); return `${id === "melodie" ? "Mélodie" : "Kélian"} ${o ? "repos " + o : "tous les jours"}`; };
   const bossWE = t.boss[4] && t.boss[5];
-  const n = CYCLE.indexOf(model);
-  const num = period === "vacances" ? `${n % 2 + 1}/2` : `${n + 1}/4`;
-  return `Sem. ${num} · ${ag("melodie")} · ${ag("kelian")} · Boss ${bossWE ? "travaille" : "en repos"} le week-end`;
+  return `${ag("melodie")} · ${ag("kelian")} · Boss ${bossWE ? "travaille" : "en repos"} le week-end`;
 }
 
 const OPEN = {
@@ -580,42 +579,27 @@ const OPEN = {
 
 const S = ["13:30","20:30"];
 const TPL = {
-  // Hors vacances : cycle de 4 semaines (mardi fermé). A = semaine 1, B = 2,
-  // Ai = 3 (identique à la 1), Bi = 4 (semaine 2 avec les agents intervertis).
   normale: {
-    A: { boss:[null,["13:30","20:00"],["15:30","20:15"],null,null,null],
-         melodie:[null,["14:00","20:00"],null,["16:00","22:45"],["13:45","22:45"],["13:45","20:00"]],
-         kelian:[null,null,["15:30","20:15"],["15:30","22:45"],["13:30","22:45"],["13:30","20:00"]] },
-    B: { boss:[null,["13:30","20:15"],["15:30","20:15"],["16:00","22:45"],["13:30","22:45"],["13:30","20:00"]],
-         melodie:[null,["13:30","20:15"],["15:30","20:15"],["15:30","22:45"],["13:30","22:45"],null],
-         kelian:[null,["13:45","20:15"],null,["15:30","22:45"],["13:30","21:15"],["13:30","20:00"]] }
+    A: { boss:[["16:45","21:00"],["13:45","20:15"],["16:45","21:00"],null,null,null],
+         melodie:[["17:00","21:00"],null,["17:00","21:00"],["17:00","22:15"],["13:45","22:15"],["13:45","20:00"]],
+         kelian:[null,["13:30","20:15"],null,["16:30","22:15"],["13:30","22:15"],["13:45","20:00"]] },
+    B: { boss:[["17:00","21:00"],["13:45","20:15"],["16:45","21:00"],null,["13:45","22:15"],["13:45","20:00"]],
+         melodie:[["16:45","21:00"],["13:45","20:15"],["16:45","21:00"],["16:45","22:15"],["14:00","21:30"],null],
+         kelian:[null,["13:45","17:45"],["17:00","21:00"],["17:00","22:15"],["13:45","22:15"],["13:45","20:00"]] }
   },
-  // Vacances : cycle de 2 semaines. A = semaine 1, B = semaine 2.
   vacances: {
-    A: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","20:00"],["13:30","22:00"],null,null],
-         melodie:[["13:30","20:00"],["13:30","20:00"],null,null,["13:30","22:00"],["13:30","20:00"]],
-         kelian:[null,null,["14:00","20:00"],["14:00","22:00"],["13:45","22:00"],["13:45","20:00"]] },
-    B: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","20:00"],null,["13:30","22:00"],["13:30","20:00"]],
-         melodie:[["14:00","20:00"],["14:00","20:00"],null,["14:00","22:00"],["14:00","22:00"],null],
-         kelian:[null,null,["13:30","20:00"],["13:30","22:00"],["13:30","20:00"],["13:30","20:00"]] }
+    A: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","22:00"],["13:30","22:00"],null,null],
+         melodie:[["14:00","20:00"],null,null,["14:00","22:00"],["13:45","22:00"],["14:00","19:45"]],
+         kelian:[null,["14:00","20:00"],["14:00","22:00"],null,["14:00","22:00"],["13:45","19:45"]] },
+    B: { boss:[["13:30","20:00"],["13:30","20:00"],["13:30","22:00"],null,["13:30","22:00"],["13:30","20:00"]],
+         melodie:[["13:30","20:00"],["13:30","20:00"],null,["13:30","22:00"],["15:30","22:00"],null],
+         kelian:[null,null,["13:30","22:00"],["13:45","22:00"],["13:30","18:15"],["13:30","20:00"]] }
   },
   ete: {
     A: { boss:[S,S,S,S,null,null], melodie:[S,S,null,null,S,S], kelian:[null,null,S,S,S,S] },
     B: { boss:[null,null,S,S,S,S], melodie:[S,S,S,S,null,null], kelian:[S,S,null,null,S,S] }
   }
 };
-
-// Semaines 3 et 4 du cycle (Ai, Bi) qui ne sont PAS un simple échange des agents
-TPL.normale.Ai = TPL.normale.A;
-TPL.vacances.Ai = TPL.vacances.A;
-TPL.vacances.Bi = TPL.vacances.B;
-// Horaires types d'une semaine : définis tels quels, sinon agents intervertis (été, semaine 4)
-function tplFor(period, model){
-  const P = TPL[period];
-  if (P[model]) return P[model];
-  const b = P[model[0]];
-  return { boss:b.boss, melodie:b.kelian, kelian:b.melodie };
-}
 
 /* Vacances scolaires zone C (académie de Toulouse) : du samedi de départ au dimanche avant la reprise */
 const HOLIDAYS = [
@@ -1136,7 +1120,7 @@ async function write(fn){
 }
 
 function buildWeek(up, monday, period, model, overwrite, y, m){
-  const base = tplFor(period, model);
+  const base = TPL[period][model[0]], inverted = model.endsWith("i");
   for (let i = 0; i < 6; i++) {
     const day = addDays(monday, i+1), key = iso(day);
     if (day.getFullYear() !== y || day.getMonth() !== m) continue;
@@ -1146,7 +1130,8 @@ function buildWeek(up, monday, period, model, overwrite, y, m){
     bounds(up, key);
     PEOPLE.forEach(p => {
       if (!overwrite && entry(key, p.id)) return;
-      const v = base[p.id][i];
+      const src = inverted && p.id !== "boss" ? (p.id === "melodie" ? "kelian" : "melodie") : p.id;
+      const v = base[src][i];
       putCell(up, key, p.id, v ? { s:v[0], e:v[1] } : { off:true });
     });
   }
@@ -1400,13 +1385,8 @@ function buildSheet(pid){
     if (weekStart === null) weekStart = d;
     const label = `${DAYNAMES[wd]}`;
     const dInfo = entry(key, "_info");
-    // Même règle qu'à l'écran : un jour fermé (lundi, fermeture saisie, fermé
-    // habituellement ou congés annuels) n'affiche ni ne compte aucun horaire,
-    // même si d'anciens créneaux sont encore enregistrés ce jour-là.
-    const ferme = wd === 1 || (dInfo && dInfo.f) || !dayHours(key, dayIndex(key), weekPeriod(mondayOf(date)));
-    if (ferme) {
-      const motif = wd === 1 ? "" : (dInfo && dInfo.f) ? dInfo.n : inConge(key) ? "Congés annuels" : "";
-      rows += `<tr class="mon"><td>${pad(d)}/${pad(mo+1)}</td><td>${label}</td><td>Fermé</td><td class="r"></td><td>${motif ? esc(motif) : ""}</td></tr>`;
+    if (wd === 1 || (dInfo && dInfo.f)) {
+      rows += `<tr class="mon"><td>${pad(d)}/${pad(mo+1)}</td><td>${label}</td><td>Fermé</td><td class="r"></td><td>${wd !== 1 && dInfo.n ? esc(dInfo.n) : ""}</td></tr>`;
     } else {
       const e = entry(key, pid), info = entry(key, "_info");
       const { h, m } = describe(e);
@@ -1449,6 +1429,70 @@ $("btnClearMonth").onclick = async () => {
   const last = new Date(cursor.getFullYear(), cursor.getMonth()+1, 0).getDate();
   for (let d = 1; d <= last; d++) { const k = iso(new Date(cursor.getFullYear(), cursor.getMonth(), d)); PEOPLE.forEach(p => putCell(up, k, p.id, null)); }
   await write(() => update(ref(db, "planning"), up));
+};
+
+/* ---------- Restauration ponctuelle de décembre 2026 (feuilles signées) ----------
+   Mélodie et Kélian uniquement : le Boss n'est pas modifié.
+   "" = jour fermé, "R" = repos. Le bouton disparaît après le 31/12/2026. */
+const DEC26 = {
+  // jour: [Mélodie, Kélian]
+  "01":["17:00-21:00","R"], "02":["R","13:30-20:15"], "03":["17:00-21:00","R"],
+  "04":["17:00-22:15","16:30-22:15"], "05":["13:45-22:15","13:30-22:15"], "06":["13:45-20:00","13:30-20:00"],
+  "08":["16:45-21:00","R"], "09":["13:30-20:15","13:45-17:45"], "10":["14:00-18:00","14:00-18:00"],
+  "11":["16:45-22:15","17:00-22:15"], "12":["14:00-21:30","13:45-22:15"], "13":["R","13:45-20:00"],
+  "15":["R","17:00-21:00"], "16":["13:30-20:15","R"], "17":["R","MALADIE"],
+  "18":["16:30-22:15","17:00-22:15"], "19":["13:30-22:15","13:45-22:15"], "20":["13:30-20:00","13:45-19:00"],
+  "22":["R","13:30-20:00"], "23":["13:30-20:00","13:30-20:00"], "24":["13:30-19:00","R"],
+  "26":["13:30-22:00","13:30-22:00"], "27":["13:30-20:00","13:30-20:00"],
+  "29":["13:30-20:00","R"], "30":["13:30-20:00","13:30-20:00"], "31":["R","13:30-19:00"]
+};
+const DEC26_OUVERT = { "10":["14:00","18:00"], "24":["14:00","19:00"], "31":["14:00","19:00"] };
+const dec26Cell = v => v === "R" ? { off:true }
+  : v === "MALADIE" ? { abs:"maladie", n:"14h00–18h00" }
+  : { s:v.split("-")[0], e:v.split("-")[1] };
+const dec26Text = v => !v ? "vide" : v.off ? "Repos" : v.cp ? "Congé" : v.abs ? (ABS[v.abs] || "Absent")
+  : v.s ? `${fmtT(v.s)}–${fmtT(v.e)}` : "autre";
+const dec26Same = (a, b) => !!a && ["s","e","off","abs","cp","n"].every(k => (a[k] || "") === (b[k] || ""));
+$("btnRestoreDec").hidden = iso(new Date()) > "2026-12-31";
+$("btnRestoreDec").onclick = async () => {
+  if (!isAdmin()) return;
+  if (!effLoaded.months) { alert("Le planning n'est pas encore chargé. Patientez quelques secondes."); return; }
+  const up = {}, changes = [];
+  const info = (d) => ({ ...(entry(`2026-12-${d}`, "_info") || {}) });
+  Object.entries(DEC26).forEach(([d, values]) => {
+    const key = `2026-12-${d}`;
+    ["melodie","kelian"].forEach((pid, i) => {
+      const target = dec26Cell(values[i]), now = entry(key, pid);
+      if (dec26Same(now, target)) return;
+      putCell(up, key, pid, target);
+      bounds(up, key);
+      changes.push(`${d}/12 ${pid === "melodie" ? "Mélodie" : "Kélian"} : ${dec26Text(now)} → ${dec26Text(target)}`);
+    });
+    // Un jour travaillé ne doit plus être marqué « fermé »
+    const v = info(d), h = DEC26_OUVERT[d];
+    const wrongHours = h && !(v.h && v.h.o === h[0] && v.h.c === h[1]);
+    if (!v.f && !wrongHours) return;
+    delete v.f;
+    if (h) v.h = { o:h[0], c:h[1] };
+    up[`${dayPath(key)}/_info`] = Object.keys(v).length ? v : null;
+    up[`fermetures/${key}`] = null;
+    up[`horaires/${key}`] = v.h || null;
+    bounds(up, key);
+    changes.push(`${d}/12 : journée ouverte${h ? ` ${fmtT(h[0])}–${fmtT(h[1])}` : ""}`);
+  });
+  const noel = info("25");
+  if (!noel.f) {
+    noel.f = true;
+    up[`${dayPath("2026-12-25")}/_info`] = noel;
+    up["fermetures/2026-12-25"] = true;
+    up["horaires/2026-12-25"] = null;
+    bounds(up, "2026-12-25");
+    changes.push("25/12 : journée fermée");
+  }
+  if (!changes.length) { alert("Décembre 2026 est déjà conforme aux feuilles."); return; }
+  const list = changes.slice(0, 25).join("\n") + (changes.length > 25 ? `\n… et ${changes.length - 25} autres` : "");
+  if (!confirm(`${changes.length} changement(s) :\n\n${list}\n\nAppliquer ?`)) return;
+  if (await write(() => update(ref(db, "planning"), up))) alert("Décembre 2026 restauré.");
 };
 
 /* ---------- Génération automatique ---------- */
